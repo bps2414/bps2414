@@ -238,6 +238,19 @@ function finish(img, hx, hy) {
   return out;
 }
 
+// Puts whole WebP frames in one looping file. The library's own animation encoder keeps pixels that
+// look close enough to the last frame, and in the dark sky those leftovers pile up as blocks.
+function animate(stills, ms) {
+  const chunk = (id, ...parts) => { const b = Buffer.concat(parts), n = Buffer.alloc(8); n.write(id, 'latin1'); n.writeUInt32LE(b.length, 4); return Buffer.concat([n, b, Buffer.alloc(b.length % 2)]); };
+  const u24 = (...v) => { const b = Buffer.alloc(v.length * 3); v.forEach((x, i) => b.writeUIntLE(x, i * 3, 3)); return b; };
+  const frames = stills.map((f) => {
+    let o = 12;
+    while (f.toString('latin1', o, o + 4) !== 'VP8 ') o += 8 + f.readUInt32LE(o + 4) + (f.readUInt32LE(o + 4) % 2);
+    return chunk('ANMF', u24(0, 0, W - 1, H - 1, ms), Buffer.from([2]), chunk('VP8 ', f.subarray(o + 8, o + 8 + f.readUInt32LE(o + 4))));
+  });
+  return chunk('RIFF', Buffer.from('WEBP'), chunk('VP8X', Buffer.from([2, 0, 0, 0]), u24(W - 1, H - 1)), chunk('ANIM', Buffer.alloc(6)), ...frames);
+}
+
 /* ------------------------------------------------------------------ run */
 
 if (!isMainThread) {
@@ -262,9 +275,8 @@ if (!isMainThread) {
     for (const f of only) await sharp(done.get(f), { raw }).png().toFile(path.join(os.tmpdir(), `hero-${f}.png`));
     console.log(`frames in ${os.tmpdir()}`);
   } else {
-    const all = Buffer.concat(todo.map((f) => done.get(f)));
-    await sharp(all, { raw: { width: W, height: H * FRAMES, channels: 3, pageHeight: H }, limitInputPixels: false })
-      .webp({ quality: 74, effort: 5, smartSubsample: true, loop: 0, delay: Array(FRAMES).fill(Math.round(1000 / FPS)) }).toFile(path.join(OUT, 'hero.webp'));
+    const stills = await Promise.all(todo.map((f) => sharp(done.get(f), { raw }).webp({ quality: 76, effort: 6, smartSubsample: true }).toBuffer()));
+    fs.writeFileSync(path.join(OUT, 'hero.webp'), animate(stills, Math.round(1000 / FPS)));
     await sharp(done.get(0), { raw }).webp({ quality: 90 }).toFile(path.join(OUT, 'hero-still.webp'));
     for (const f of ['hero.webp', 'hero-still.webp']) console.log(f, `${(fs.statSync(path.join(OUT, f)).size / 1024).toFixed(0)} KB`);
   }

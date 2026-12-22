@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-still.webp" />
-  <img src="assets/hero.webp" width="100%" alt="bps: a black hole drifts in front of the name and bends it. I make the things I wanted to exist." />
+  <img src="assets/hero.webp?v=2" width="100%" alt="bps: a black hole drifts in front of the name and bends it. I make the things I wanted to exist." />
 </picture>
 
 <p align="center">
