@@ -1,4 +1,4 @@
-# Rebuilds the header and the cards every Monday so the star counts don't go stale, and commits
+# Rebuilds the cards every Monday so the star counts don't go stale, and commits
 # only when an image changed.
 name: profile
 
